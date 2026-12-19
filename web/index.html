@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>News Atlas · Clipping explorer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/atlas.css">
+  <script src="/atlas.js" defer></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="network" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="9" r="3"/><circle cx="9" cy="18" r="3"/><path d="m9 7 6 1M7 9l1 6m3 1 5-5"/></symbol>
+    <symbol id="rows" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.3M3 12h.3M3 18h.3"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="/" aria-label="News Atlas home">
+      <svg viewBox="0 0 38 38" aria-hidden="true">
+        <path d="M6 12 23 5l9 19-18 9-8-21 13 7 4-14m-9 28 5-14 13 5"/>
+        <circle cx="6" cy="12" r="4"/><circle cx="23" cy="5" r="4"/><circle cx="32" cy="24" r="4"/><circle cx="14" cy="33" r="3"/><circle cx="19" cy="19" r="5"/>
+      </svg>
+      <span>News <i>Atlas</i></span>
+    </a>
+    <form role="search">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input id="query" placeholder="Search clippings by keyword or meaning…" aria-label="Search clippings" maxlength="300" autocomplete="off">
+      <kbd>/</kbd>
+      <button id="clear" type="button" aria-label="Clear search" hidden><svg><use href="#x"/></svg></button>
+    </form>
+    <nav aria-label="View">
+      <div class="switch">
+        <button id="mapView" aria-pressed="true" aria-label="Graph view"><svg><use href="#network"/></svg><span>Graph</span></button>
+        <button id="listView" aria-pressed="false" aria-label="List view"><svg><use href="#rows"/></svg><span>List</span></button>
+      </div>
+      <button id="help" aria-label="How to explore" title="How to explore"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.2Q12 12 12 13.5M12 17h.01"/></svg></button>
+    </nav>
+  </header>
+  <main>
+    <div id="graph">
+      <canvas aria-label="Clipping similarity graph. Use List view to browse with the keyboard."></canvas>
+      <div id="labels"></div>
+      <div id="preview" class="panel" hidden>
+        <img alt=""><div><small></small><strong></strong><time></time></div>
+      </div>
+      <div id="tools" class="panel">
+        <button id="pause" title="Pause animation" aria-label="Pause animation">
+          <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></svg>
+        </button>
+        <i></i>
+        <button id="minus" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <output>100%</output>
+        <button id="plus" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+        <i></i>
+        <button id="fit" title="Fit to view" aria-label="Fit to view"><svg><use href="#expand"/></svg></button>
+      </div>
+      <div id="hints">Drag to pan <b>·</b> Scroll to zoom <b>·</b> Click to read</div>
+    </div>
+    <section id="list" hidden aria-label="Clipping list"></section>
+    <aside id="topics" class="panel">
+      <button id="toggle" aria-expanded="true" aria-controls="filters">
+        <span>Topics</span><svg><use href="#chevron"/></svg>
+      </button>
+      <div id="filters"></div>
+    </aside>
+    <div id="status" role="status">Loading archive…</div>
+    <aside id="reader" class="panel" aria-label="Clipping details" hidden>
+      <div class="readerTop"><small></small><button id="close" aria-label="Close clipping"><svg><use href="#x"/></svg></button></div>
+      <article>
+        <time></time>
+        <h1></h1>
+        <a id="original" target="_blank" rel="noopener"><img alt="Original newspaper clipping"><span><svg><use href="#expand"/></svg> Open full image</span></a>
+        <details><summary>Extracted text</summary><p></p></details>
+        <h2>Related clippings</h2>
+        <div id="related"></div>
+      </article>
+    </aside>
+  </main>
+  <dialog>
+    <button aria-label="Close help" onclick="this.closest('dialog').close()"><svg><use href="#x"/></svg></button>
+    <h1>Explore News Atlas</h1>
+    <p>Each dot is one clipping. A line connects it to a similar story. Larger dots have more connections. Colors group stories by topic.</p>
+    <p>Hover to preview a scan and trace its links. Click or tap to read it, see the extracted text, and follow related stories.</p>
+    <p>Choose a topic to focus the graph. Drag to pan, scroll to zoom, or use the controls. List view lets you browse by keyboard.</p>
+    <p>Press <kbd>/</kbd> to search by words and meaning, then Enter. Press Esc to close a clipping, clear a search, or return to all topics.</p>
+  </dialog>
+</body>
+</html>

@@ -1,25 +1,41 @@
+import os
+from functools import cache
+
 from elasticsearch import Elasticsearch
 from PIL import Image
-from sentence_transformers import SentenceTransformer
 
 ARTICLE_INDEX = "articles"
 CHUNK_INDEX = "article_chunks"
 LEXICAL_LIMIT = 10
 SEMANTIC_LIMIT = 30
 RRF_K = 60
-EMBED_MODEL = SentenceTransformer("BAAI/bge-small-en-v1.5")
+MODEL_NAME = "BAAI/bge-small-en-v1.5"
 
-es = Elasticsearch("http://localhost:9200")
+
+@cache
+def load_embedding_model():
+    from sentence_transformers import SentenceTransformer
+
+    try:
+        return SentenceTransformer(MODEL_NAME, local_files_only=True)
+    except OSError:
+        # BGE is public, so downloads do not need a saved Hugging Face token.
+        return SentenceTransformer(MODEL_NAME, token=False)
+
+
+es = Elasticsearch(os.getenv("ELASTICSEARCH_URL", "http://localhost:9200"))
 
 
 def open_img(img_path):
     img = Image.open(img_path)
     img.show()
 
+
 def lexical_search(query):
     response = es.search(
         index=ARTICLE_INDEX,
         size=LEXICAL_LIMIT,
+        source_includes=["img_path"],
         query={
             "match": {
                 "body": query
@@ -44,7 +60,7 @@ def lexical_search(query):
 
 
 def semantic_search(query):
-    query_embedding = EMBED_MODEL.encode(query).tolist()
+    query_embedding = load_embedding_model().encode(query).tolist()
     response = es.search(
         index=CHUNK_INDEX,
         size=SEMANTIC_LIMIT,
@@ -96,29 +112,28 @@ def rrf_fusion(lexical_results, semantic_results):
             "rrf_score": score,
         }
 
-    return sorted(fused.values(), key=lambda item: item["rrf_score"], reverse=True)
+    return sorted(fused.values(), key=lambda item: (-item["rrf_score"], item["img_path"]))
 
 
-query = input("What do you want to search: ").strip()
-if not query:
-    raise ValueError("Query cannot be empty")
+def search(query):
+    if not query.strip():
+        raise ValueError("Query cannot be empty")
+    lexical = lexical_search(query)
+    semantic = semantic_search(query)[:LEXICAL_LIMIT]
+    return rrf_fusion(lexical, semantic)
 
-lexical_results = lexical_search(query)
-semantic_results = semantic_search(query)
 
-if len(semantic_results) > len(lexical_results):
-    semantic_results = semantic_results[:len(lexical_results)]
+if __name__ == "__main__":
+    final_results = search(input("What do you want to search: ").strip())
+    print(f"Lexical Results: {sum(hit['lexical_rank'] is not None for hit in final_results)} | "
+          f"Semantic Results: {sum(hit['semantic_rank'] is not None for hit in final_results)}")
+    print(f"Final Results after RRF Fusion: {len(final_results)}")
 
-print(f"Lexical Results: {len(lexical_results)} | Semantic Results: {len(semantic_results)}")
-
-final_results = rrf_fusion(lexical_results, semantic_results)
-print(f"Final Results after RRF Fusion: {len(final_results)}")
-
-print("Search results:")
-for hit in final_results:
-    img_path = hit["img_path"]
-    print(
-        f"Image Path: {img_path} | lexical_rank={hit['lexical_rank']} | semantic_rank={hit['semantic_rank']} | rrf_score={hit['rrf_score']:.6f}"
-    )
-    open_img(img_path)
-    input("Press Enter to continue to the next image...")
+    print("Search results:")
+    for hit in final_results:
+        img_path = hit["img_path"]
+        print(
+            f"Image Path: {img_path} | lexical_rank={hit['lexical_rank']} | semantic_rank={hit['semantic_rank']} | rrf_score={hit['rrf_score']:.6f}"
+        )
+        open_img(img_path)
+        input("Press Enter to continue to the next image...")
